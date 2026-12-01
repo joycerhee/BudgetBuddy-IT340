@@ -47,9 +47,19 @@
 
         <p id="login-error" role="alert" hidden style="margin:0 0 14px;color:#b91c1c;font-size:14px;font-weight:600">Incorrect email or password.</p>
 
-        <div class="row-between">
-          <label class="check"><input type="checkbox" name="remember"> Remember me</label>
-          <a href="login.html">Forgot password?</a>
+        <div id="mfa-step" hidden>
+          <p class="lead" style="margin-bottom:12px">Enter the 6-digit code we emailed you. It expires in 10 minutes.</p>
+          <div class="field">
+            <label for="code">Sign-in code</label>
+            <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+          </div>
+          <button class="btn" id="verify-button" type="button">Verify code</button>
+          <p class="switch"><button class="text-button" id="resend-button" type="button">Resend code</button></p>
+        </div>
+
+        <div id="password-extra" class="row-between">
+          <label class="check"><input id="remember" type="checkbox" name="remember"> Remember me</label>
+          <a href="forgot.html">Forgot password?</a>
         </div>
 
         <button class="btn" type="submit">Log In</button>
@@ -66,8 +76,14 @@
     var errorBox = document.getElementById('login-error');
     var notice = document.getElementById('login-notice');
     var button = form.querySelector('button[type="submit"]');
+    var mfaStep = document.getElementById('mfa-step');
+    var challengeId = '';
 
     if (new URLSearchParams(window.location.search).get('registered') === '1') {
+      notice.hidden = false;
+    }
+    if (new URLSearchParams(window.location.search).get('reset') === '1') {
+      notice.textContent = 'Password updated. You can log in now.';
       notice.hidden = false;
     }
 
@@ -77,8 +93,19 @@
       errorBox.hidden = false;
     }
 
+    function finish(data) {
+      if (data.mfa === 'unavailable') {
+        sessionStorage.setItem('bb-notice', 'Resend is not configured yet, so this sign-in skipped the email code. Add the Resend key and every sign-in will ask for one.');
+      }
+      window.location.href = 'index.html';
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (challengeId) {
+        document.getElementById('verify-button').click();
+        return;
+      }
       errorBox.hidden = true;
       button.disabled = true;
       button.textContent = 'Logging in...';
@@ -89,13 +116,22 @@
         credentials: 'same-origin',
         body: JSON.stringify({
           email: document.getElementById('email').value,
-          password: document.getElementById('password').value
+          password: document.getElementById('password').value,
+          remember: document.getElementById('remember').checked
         })
       })
         .then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.ok && data.mfaRequired) {
+              challengeId = data.challengeId;
+              document.getElementById('password-extra').hidden = true;
+              button.hidden = true;
+              mfaStep.hidden = false;
+              document.getElementById('code').focus();
+              return;
+            }
             if (res.ok && data.ok) {
-              window.location.href = 'index.html';
+              finish(data);
             } else {
               showError(data.error || 'Incorrect email or password.');
             }
@@ -108,6 +144,52 @@
           button.disabled = false;
           button.textContent = 'Log In';
         });
+    });
+
+    document.getElementById('verify-button').addEventListener('click', function () {
+      var verify = document.getElementById('verify-button');
+      errorBox.hidden = true;
+      verify.disabled = true;
+      verify.textContent = 'Checking...';
+      fetch('/api/mfa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ challengeId: challengeId, code: document.getElementById('code').value })
+      })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.ok && data.ok) finish(data);
+            else showError(data.error || 'That code is incorrect or expired.');
+          });
+        })
+        .catch(function () { showError('Could not reach the server. Please try again.'); })
+        .finally(function () {
+          verify.disabled = false;
+          verify.textContent = 'Verify code';
+        });
+    });
+
+    document.getElementById('resend-button').addEventListener('click', function () {
+      notice.textContent = 'Sending a new code...';
+      notice.hidden = false;
+      fetch('/api/mfa/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ challengeId: challengeId })
+      })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.ok && data.ok) {
+              notice.textContent = 'A new code is on its way.';
+              notice.hidden = false;
+            } else {
+              showError(data.error || 'Could not send a new code.');
+            }
+          });
+        })
+        .catch(function () { showError('Could not reach the server. Please try again.'); });
     });
   </script>
 </body>
