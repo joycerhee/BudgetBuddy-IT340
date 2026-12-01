@@ -1,0 +1,16 @@
+{
+  "name": "budgetbuddy",
+  "private": true,
+  "description": "BudgetBuddy, a personal budget tracker for IT 340.",
+  "scripts": {
+    "start": "node backend/server.js",
+    "test": "npm test --prefix backend"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mongodb": "^6.10.0"
+  }
+}
