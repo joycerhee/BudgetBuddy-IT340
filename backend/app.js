@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const security = require('./security');
 const mailer = require('./mail');
 const { mountLedger } = require('./ledger');
+const { mountDebts } = require('./debts');
 
 const HOUR = 60 * 60;
 const CODE_MINUTES = 10;
@@ -378,6 +379,7 @@ async function createApp(store, options) {
   }));
 
   mountLedger(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
+  mountDebts(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
 
   app.post('/api/logout', requireAuth, wrap(async function (req, res) {
     await store.deleteSession(req.tokenHash);
