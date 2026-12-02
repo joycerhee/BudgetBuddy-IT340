@@ -542,3 +542,23 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .sidebar .logout { margin-top: 0; margin-left: auto; }
   .content { padding: 20px 16px 32px; }
 }
+/* ---------- Debts ---------- */
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.mini {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.mini .label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.mini strong { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--navy); }
+.panel h2 .muted, .muted { font-size: 13px; font-weight: 500; color: var(--muted); }
