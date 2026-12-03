@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Tips</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="visibility:hidden">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="transactions.html">Transactions</a>
+        <a href="budgets.html">Budgets</a>
+        <a href="goals.html">Goals</a>
+        <a href="debts.html">Debts</a>
+        <a href="tips.html" aria-current="page">Tips</a>
+        <a href="resources.html">Resources</a>
+        <a href="reports.html">Reports</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
+    </aside>
+    <main class="content">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <div class="topbar">
+        <h1 style="margin:0;font-size:28px;letter-spacing:-0.03em">Tips</h1>
+        <span class="user" id="user-name"></span>
+      </div>
+
+      <section class="level" id="level" aria-live="polite"><p class="empty">Checking your debts and spending…</p></section>
+
+      <div class="mini-stats">
+        <div class="mini"><span class="label">Total debt</span><strong id="m-debt">&mdash;</strong></div>
+        <div class="mini"><span class="label">Debt payments vs. income</span><strong id="m-dti">&mdash;</strong></div>
+        <div class="mini"><span class="label">Debt vs. a year of income</span><strong id="m-dta">&mdash;</strong></div>
+        <div class="mini"><span class="label">Interest / month (estimate)</span><strong id="m-int">&mdash;</strong></div>
+      </div>
+
+      <section class="panel" aria-labelledby="tips-h" id="tips-panel" hidden>
+        <h2 id="tips-h">Your tips</h2>
+        <ol class="tip-list" id="tips"></ol>
+      </section>
+
+      <section class="panel" aria-labelledby="how-h">
+        <h2 id="how-h">How this works</h2>
+        <p style="margin:0 0 8px;font-size:14px;color:#33405a">BudgetBuddy averages your income and spending over the last 3 months that have transactions, then compares them with the debts you entered.</p>
+        <ul class="how">
+          <li><strong>High:</strong> minimum payments are 36% or more of income, total debt is half a year of income or more, or you spend more than you earn.</li>
+          <li><strong>Moderate:</strong> minimum payments are 20% or more of income, or total debt is a quarter of a year of income or more.</li>
+          <li><strong>Low:</strong> below those levels.</li>
+        </ul>
+        <p class="muted" style="margin:10px 0 0">General guidance, not financial advice.</p>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var bb = window.BudgetBuddy;
+    var HEADLINES = {
+      high: ['Your debt level is high', 'Start here. These tips are picked from your own debts and spending.'],
+      moderate: ['Your debt is starting to add up', 'You are not in trouble, but these steps keep it from growing.'],
+      low: ['Your debt level looks manageable', 'Keep paying on time. Update the Debts page if anything changes.'],
+      none: ['You have no debts recorded', 'If you have credit cards or loans, add them on the Debts page to get tips.']
+    };
+
+    function dollars(value) {
+      return bb.money(Math.round(value * 100));
+    }
+
+    function pct(value) {
+      return value === null || value === undefined ? '—' : Math.round(value) + '%';
+    }
+
+    function show(data) {
+      var head = HEADLINES[data.level] || HEADLINES.none;
+      var level = document.getElementById('level');
+      level.className = 'level ' + data.level;
+      level.textContent = '';
+      var h2 = document.createElement('h2');
+      h2.textContent = head[0];
+      var p = document.createElement('p');
+      p.textContent = head[1];
+      level.appendChild(h2);
+      level.appendChild(p);
+      if (data.level === 'none') {
+        var link = document.createElement('a');
+        link.href = 'debts.html';
+        link.textContent = 'Add a debt →';
+        level.appendChild(link);
+      }
+
+      var m = data.metrics;
+      document.getElementById('m-debt').textContent = dollars(m.totalDebt);
+      document.getElementById('m-dti').textContent = pct(m.debtToIncome);
+      document.getElementById('m-dta').textContent = pct(m.debtToAnnualIncome);
+      document.getElementById('m-int').textContent = dollars(m.monthlyInterest);
+
+      var list = document.getElementById('tips');
+      list.textContent = '';
+      data.tips.forEach(function (tip) {
+        var item = document.createElement('li');
+        var title = document.createElement('h3');
+        title.textContent = tip.title;
+        var detail = document.createElement('p');
+        detail.textContent = tip.detail;
+        item.appendChild(title);
+        item.appendChild(detail);
+        if (tip.monthlySavings) {
+          var save = document.createElement('span');
+          save.className = 'save';
+          save.textContent = 'Could free about ' + dollars(tip.monthlySavings) + ' a month';
+          item.appendChild(save);
+        }
+        var more = document.createElement('a');
+        more.href = 'resources.html?q=' + encodeURIComponent(tip.search);
+        more.textContent = 'Find options →';
+        item.appendChild(more);
+        list.appendChild(item);
+      });
+      document.getElementById('tips-panel').hidden = !data.tips.length;
+    }
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      bb.api('/api/tips').then(function (res) {
+        if (!res.ok) {
+          bb.showError('page-error', res.data.error || 'Could not load tips.');
+          return;
+        }
+        show(res.data);
+      }).catch(function () {
+        bb.showError('page-error', 'Could not load tips.');
+      });
+    });
+  </script>
+</body>
+</html>

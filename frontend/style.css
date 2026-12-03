@@ -562,3 +562,67 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .mini .label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .mini strong { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--navy); }
 .panel h2 .muted, .muted { font-size: 13px; font-weight: 500; color: var(--muted); }
+
+/* Buttons set their own display, which beat the hidden attribute, so
+   "Cancel edit" stayed on screen after saving. */
+[hidden] { display: none !important; }
+
+/* ---------- Tips ---------- */
+.level {
+  margin-bottom: 20px;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.level h2 { margin: 0 0 4px; font-size: 19px; color: var(--navy); }
+.level p { margin: 0; color: var(--muted); }
+.level a { display: inline-block; margin-top: 8px; font-weight: 700; }
+.level.high { background: #fff1f1; border-color: #f6c7c7; }
+.level.high h2 { color: #9b1c1c; }
+.level.moderate { background: #fff8e6; border-color: #f5dfa6; }
+.level.moderate h2 { color: #8a5a00; }
+.level.low, .level.none { background: #ecfdf5; border-color: #bfead6; }
+.level.low h2, .level.none h2 { color: #065f46; }
+.tip-list { margin: 0; padding: 0 0 0 22px; display: grid; gap: 14px; }
+.tip-list li { padding-left: 4px; }
+.tip-list h3 { margin: 0 0 4px; font-size: 15.5px; color: var(--navy); }
+.tip-list p { margin: 0 0 6px; font-size: 14px; color: #33405a; }
+.tip-list a { font-size: 13.5px; font-weight: 700; }
+.tip-list .save {
+  display: inline-block;
+  margin: 0 10px 6px 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e7f8ef;
+  color: #065f46;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.how { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; color: #33405a; }
+
+/* ---------- Resources ---------- */
+.resource-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+.resource {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fbfcfe;
+  transition: transform .2s var(--ease), box-shadow .2s var(--ease);
+}
+.resource:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.resource h3 { margin: 8px 0 6px; font-size: 15.5px; color: var(--navy); }
+.resource p { margin: 0 0 8px; font-size: 14px; color: #33405a; }
+.resource a { font-size: 13.5px; font-weight: 700; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #edf1f7;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.tag.saving { background: #e7f8ef; color: #065f46; }
+.tag.loan { background: var(--blue-soft); color: var(--blue-dark); }

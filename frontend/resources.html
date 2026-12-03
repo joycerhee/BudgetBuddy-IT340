@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Resources</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="visibility:hidden">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="transactions.html">Transactions</a>
+        <a href="budgets.html">Budgets</a>
+        <a href="goals.html">Goals</a>
+        <a href="debts.html">Debts</a>
+        <a href="tips.html">Tips</a>
+        <a href="resources.html" aria-current="page">Resources</a>
+        <a href="reports.html">Reports</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
+    </aside>
+    <main class="content">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <div class="topbar">
+        <h1 style="margin:0;font-size:28px;letter-spacing:-0.03em">Resources</h1>
+        <span class="user" id="user-name"></span>
+      </div>
+
+      <section class="panel" aria-labelledby="search-h">
+        <h2 id="search-h">Ways to save and options for paying down debt</h2>
+        <form id="search-form" class="filters" role="search">
+          <div class="field" style="flex:3 1 260px">
+            <label for="q">Search</label>
+            <input id="q" type="search" maxlength="60" placeholder="Try: credit card, student loan, groceries">
+          </div>
+          <div class="field">
+            <label for="kind">Show</label>
+            <select id="kind">
+              <option value="">Everything</option>
+              <option value="saving">Ways to save</option>
+              <option value="loan">Loans and debt help</option>
+            </select>
+          </div>
+          <div class="field" style="align-self:end">
+            <button class="btn btn-inline" type="submit">Search</button>
+          </div>
+        </form>
+        <p class="muted" id="count" role="status"></p>
+        <div class="resource-list" id="results"></div>
+        <p class="muted" style="margin:18px 0 0">General information, not financial advice. Check current terms with the lender or the linked official site.</p>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var bb = window.BudgetBuddy;
+    var timer = null;
+
+    function search() {
+      var params = new URLSearchParams();
+      var q = document.getElementById('q').value.trim();
+      var kind = document.getElementById('kind').value;
+      if (q) params.set('q', q);
+      if (kind) params.set('kind', kind);
+      var text = params.toString();
+      bb.api('/api/resources/search' + (text ? '?' + text : '')).then(function (res) {
+        if (!res.ok) {
+          bb.showError('page-error', res.data.error || 'Could not search resources.');
+          return;
+        }
+        bb.showError('page-error', '');
+        render(res.data.results, q);
+      }).catch(function () {
+        bb.showError('page-error', 'Could not search resources.');
+      });
+    }
+
+    function render(results, q) {
+      var box = document.getElementById('results');
+      box.textContent = '';
+      document.getElementById('count').textContent = results.length + (results.length === 1 ? ' result' : ' results') + (q ? ' for "' + q + '"' : '');
+      if (!results.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'Nothing matched. Try a broader word like "loan", "food" or "credit card".';
+        box.appendChild(empty);
+        return;
+      }
+      results.forEach(function (item) {
+        var card = document.createElement('article');
+        card.className = 'resource';
+        var tags = document.createElement('div');
+        tags.className = 'tags';
+        var kind = document.createElement('span');
+        kind.className = 'tag ' + item.kind;
+        kind.textContent = item.kind === 'loan' ? 'Loans and debt' : 'Save money';
+        var category = document.createElement('span');
+        category.className = 'tag';
+        category.textContent = item.category;
+        tags.appendChild(kind);
+        tags.appendChild(category);
+        var title = document.createElement('h3');
+        title.textContent = item.title;
+        var summary = document.createElement('p');
+        summary.textContent = item.summary;
+        card.appendChild(tags);
+        card.appendChild(title);
+        card.appendChild(summary);
+        if (item.link && /^https:\/\//.test(item.link)) {
+          var link = document.createElement('a');
+          link.href = item.link;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'Official site ↗';
+          card.appendChild(link);
+        }
+        box.appendChild(card);
+      });
+    }
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      var q = new URLSearchParams(window.location.search).get('q');
+      if (q) document.getElementById('q').value = q.slice(0, 60);
+      document.getElementById('search-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        search();
+      });
+      document.getElementById('q').addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(search, 250);
+      });
+      document.getElementById('kind').addEventListener('change', search);
+      search();
+    });
+  </script>
+</body>
+</html>
