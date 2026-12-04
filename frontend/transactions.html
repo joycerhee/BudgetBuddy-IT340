@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Transactions</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="visibility:hidden">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="transactions.html" aria-current="page">Transactions</a>
+        <a href="budgets.html">Budgets</a>
+        <a href="goals.html">Goals</a>
+        <a href="reports.html">Reports</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
+    </aside>
+    <main class="content">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <div class="topbar">
+        <h1 style="margin:0;font-size:28px;letter-spacing:-0.03em">Transactions</h1>
+        <span class="user" id="user-name"></span>
+      </div>
+
+      <section class="panel" aria-labelledby="add-h">
+        <h2 id="add-h">Add a transaction</h2>
+        <p id="form-error" class="form-error" hidden></p>
+        <form id="tx-form">
+          <div class="filters">
+            <div class="field">
+              <label for="type">Type</label>
+              <select id="type" name="type">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="amount">Amount</label>
+              <input id="amount" name="amount" type="number" min="0.01" step="0.01" required>
+            </div>
+            <div class="field">
+              <label for="date">Date</label>
+              <input id="date" name="date" type="date" required>
+            </div>
+            <div class="field">
+              <label for="category">Category</label>
+              <select id="category" name="category"></select>
+            </div>
+            <div class="field" style="flex:2 1 220px">
+              <label for="description">Description</label>
+              <input id="description" name="description" type="text" maxlength="120" required placeholder="Grocery store">
+            </div>
+          </div>
+          <button class="btn btn-inline" id="save-button" type="submit">Save transaction</button>
+          <button class="btn btn-ghost" id="cancel-edit" type="button" hidden>Cancel edit</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="list-h">
+        <h2 id="list-h">Find transactions</h2>
+        <form id="search-form" class="filters">
+          <div class="field">
+            <label for="q">Search</label>
+            <input id="q" name="q" type="search" maxlength="80" placeholder="Description">
+          </div>
+          <div class="field">
+            <label for="filter-type">Type</label>
+            <select id="filter-type">
+              <option value="">Any</option>
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-category">Category</label>
+            <select id="filter-category"></select>
+          </div>
+          <div class="field">
+            <label for="from">From</label>
+            <input id="from" type="date">
+          </div>
+          <div class="field">
+            <label for="to">To</label>
+            <input id="to" type="date">
+          </div>
+          <div class="field" style="align-self:end">
+            <button class="btn btn-inline" type="submit">Search</button>
+          </div>
+        </form>
+        <div id="list-box"><p class="empty">Loading transactions…</p></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var bb = window.BudgetBuddy;
+    var editingId = '';
+
+    function categories() {
+      return document.getElementById('type').value === 'income' ? bb.INCOME : bb.EXPENSE;
+    }
+
+    function refreshCategories() {
+      bb.fillSelect(document.getElementById('category'), categories());
+    }
+
+    function queryString() {
+      var params = new URLSearchParams();
+      var q = document.getElementById('q').value.trim();
+      var type = document.getElementById('filter-type').value;
+      var category = document.getElementById('filter-category').value;
+      var from = document.getElementById('from').value;
+      var to = document.getElementById('to').value;
+      if (q) params.set('q', q);
+      if (type) params.set('type', type);
+      if (category) params.set('category', category);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+      var text = params.toString();
+      return text ? '?' + text : '';
+    }
+
+    function render(rows) {
+      var box = document.getElementById('list-box');
+      box.textContent = '';
+      if (!rows.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No transactions match this search.';
+        box.appendChild(empty);
+        return;
+      }
+      var list = document.createElement('ul');
+      list.className = 'tx';
+      rows.forEach(function (row) {
+        var item = document.createElement('li');
+        var left = document.createElement('span');
+        left.appendChild(document.createTextNode(row.description));
+        var small = document.createElement('small');
+        small.textContent = row.category + ' · ' + row.date;
+        left.appendChild(small);
+        var right = document.createElement('span');
+        right.className = 'actions';
+        var amt = document.createElement('span');
+        amt.className = 'amt ' + (row.type === 'income' ? 'plus' : 'minus');
+        amt.textContent = (row.type === 'income' ? '+' : '-') + bb.money(row.amountCents);
+        var edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn btn-ghost';
+        edit.textContent = 'Edit';
+        edit.addEventListener('click', function () { startEdit(row); });
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-danger';
+        remove.textContent = 'Delete';
+        remove.addEventListener('click', function () { removeRow(row); });
+        right.appendChild(amt);
+        right.appendChild(edit);
+        right.appendChild(remove);
+        item.appendChild(left);
+        item.appendChild(right);
+        list.appendChild(item);
+      });
+      box.appendChild(list);
+    }
+
+    function load() {
+      bb.showError('page-error', '');
+      bb.api('/api/transactions' + queryString()).then(function (res) {
+        if (!res.ok) {
+          bb.showError('page-error', res.data.error || 'Could not load transactions.');
+          return;
+        }
+        render(res.data.transactions);
+      }).catch(function () {
+        bb.showError('page-error', 'Could not load transactions.');
+      });
+    }
+
+    function startEdit(row) {
+      editingId = row.id;
+      document.getElementById('type').value = row.type;
+      refreshCategories();
+      document.getElementById('category').value = row.category;
+      document.getElementById('amount').value = (row.amountCents / 100).toFixed(2);
+      document.getElementById('date').value = row.date;
+      document.getElementById('description').value = row.description;
+      document.getElementById('add-h').textContent = 'Edit transaction';
+      document.getElementById('save-button').textContent = 'Update transaction';
+      document.getElementById('cancel-edit').hidden = false;
+    }
+
+    function clearEdit() {
+      editingId = '';
+      document.getElementById('tx-form').reset();
+      document.getElementById('date').value = bb.today();
+      refreshCategories();
+      document.getElementById('add-h').textContent = 'Add a transaction';
+      document.getElementById('save-button').textContent = 'Save transaction';
+      document.getElementById('cancel-edit').hidden = true;
+    }
+
+    function removeRow(row) {
+      if (!window.confirm('Delete ' + row.description + '?')) return;
+      bb.api('/api/transactions/' + row.id, { method: 'DELETE' }).then(function (res) {
+        if (!res.ok) {
+          bb.showError('page-error', res.data.error || 'Could not delete that transaction.');
+          return;
+        }
+        if (editingId === row.id) clearEdit();
+        load();
+      });
+    }
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('q')) document.getElementById('q').value = params.get('q');
+      document.getElementById('date').value = bb.today();
+      refreshCategories();
+      bb.fillSelect(document.getElementById('filter-category'), [''].concat(bb.EXPENSE, bb.INCOME));
+      document.querySelector('#filter-category option').textContent = 'Any';
+      document.getElementById('type').addEventListener('change', refreshCategories);
+      document.getElementById('search-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        load();
+      });
+      document.getElementById('cancel-edit').addEventListener('click', clearEdit);
+      document.getElementById('tx-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        bb.showError('form-error', '');
+        var body = {
+          type: document.getElementById('type').value,
+          category: document.getElementById('category').value,
+          description: document.getElementById('description').value,
+          amount: Number(document.getElementById('amount').value),
+          date: document.getElementById('date').value
+        };
+        var path = editingId ? '/api/transactions/' + editingId : '/api/transactions';
+        bb.api(path, { method: editingId ? 'PATCH' : 'POST', body: body }).then(function (res) {
+          if (!res.ok) {
+            bb.showError('form-error', res.data.error || 'Could not save that transaction.');
+            return;
+          }
+          clearEdit();
+          load();
+        }).catch(function () {
+          bb.showError('form-error', 'Could not reach the server.');
+        });
+      });
+      load();
+    });
+  </script>
+</body>
+</html>
