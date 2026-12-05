@@ -172,6 +172,14 @@ function createFileStore(filePath) {
         return data.logs.filter(function (row) { return row.userId === userId; }).slice(-40).reverse();
       });
     },
+    updateUserTotp(id, totp) {
+      return update(function (data) {
+        const user = data.users.find(function (row) { return row.id === id; });
+        if (!user) return false;
+        user.totp = totp;
+        return true;
+      });
+    },
     updateUserName(id, name) {
       return update(function (data) {
         const user = data.users.find(function (row) { return row.id === id; });
@@ -351,7 +359,8 @@ function createMongoStore(db) {
       name: doc.name,
       email: doc.email,
       passwordHash: doc.passwordHash,
-      createdAt: doc.createdAt
+      createdAt: doc.createdAt,
+      totp: doc.totp || null
     };
   }
 
@@ -453,6 +462,12 @@ function createMongoStore(db) {
       return rows.map(function (row) {
         return { time: row.time, event: row.event, ip: row.ip || '', email: row.email || '' };
       });
+    },
+    async updateUserTotp(id, totp) {
+      const oid = toObjectId(id);
+      if (!oid) return false;
+      const result = await users.updateOne({ _id: oid }, { $set: { totp: totp } });
+      return result.matchedCount === 1;
     },
     async updateUserName(id, name) {
       const oid = toObjectId(id);
