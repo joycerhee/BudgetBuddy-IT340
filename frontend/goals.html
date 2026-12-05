@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Goals</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="visibility:hidden">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="transactions.html">Transactions</a>
+        <a href="budgets.html">Budgets</a>
+        <a href="goals.html" aria-current="page">Goals</a>
+        <a href="reports.html">Reports</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
+    </aside>
+    <main class="content">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <div class="topbar">
+        <h1 style="margin:0;font-size:28px;letter-spacing:-0.03em">Goals</h1>
+        <span class="user" id="user-name"></span>
+      </div>
+      <section class="panel" aria-labelledby="new-h">
+        <h2 id="new-h">New savings goal</h2>
+        <p id="form-error" class="form-error" hidden></p>
+        <form id="goal-form" class="filters">
+          <div class="field" style="flex:2 1 200px">
+            <label for="name">Name</label>
+            <input id="name" type="text" maxlength="80" required placeholder="Emergency fund">
+          </div>
+          <div class="field">
+            <label for="target">Target</label>
+            <input id="target" type="number" min="0.01" step="0.01" required>
+          </div>
+          <div class="field">
+            <label for="saved">Already saved</label>
+            <input id="saved" type="number" min="0" step="0.01" value="0">
+          </div>
+          <div class="field" style="align-self:end">
+            <button class="btn btn-inline" type="submit">Add goal</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="list-h">
+        <h2 id="list-h">Your goals</h2>
+        <div id="goal-box"><p class="empty">Loading goals…</p></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var bb = window.BudgetBuddy;
+
+    function render(goals) {
+      var box = document.getElementById('goal-box');
+      box.textContent = '';
+      if (!goals.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No goals yet. Add one when you know what you are saving for.';
+        box.appendChild(empty);
+        return;
+      }
+      var wrap = document.createElement('div');
+      wrap.className = 'budgets';
+      goals.forEach(function (goal) {
+        var card = document.createElement('div');
+        card.className = 'budget';
+        var top = document.createElement('div');
+        top.className = 'top';
+        var name = document.createElement('span');
+        name.textContent = goal.name;
+        var amounts = document.createElement('span');
+        amounts.textContent = bb.money(goal.savedCents) + ' / ' + bb.money(goal.targetCents);
+        top.appendChild(name);
+        top.appendChild(amounts);
+        var bar = document.createElement('div');
+        bar.className = 'bar';
+        var fill = document.createElement('span');
+        fill.style.width = Math.min(100, Math.round((goal.savedCents / goal.targetCents) * 100)) + '%';
+        bar.appendChild(fill);
+        var form = document.createElement('form');
+        form.className = 'filters';
+        form.style.marginTop = '12px';
+        var field = document.createElement('div');
+        field.className = 'field';
+        var label = document.createElement('label');
+        label.textContent = 'Add savings';
+        var input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0.01';
+        input.step = '0.01';
+        input.required = true;
+        input.setAttribute('aria-label', 'Amount to add to ' + goal.name);
+        var button = document.createElement('button');
+        button.className = 'btn btn-inline';
+        button.type = 'submit';
+        button.textContent = 'Add';
+        field.appendChild(label);
+        field.appendChild(input);
+        form.appendChild(field);
+        form.appendChild(button);
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          bb.api('/api/goals/' + goal.id, { method: 'PATCH', body: { add: Number(input.value) } }).then(function (res) {
+            if (!res.ok) bb.showError('page-error', res.data.error || 'Could not update that goal.');
+            else load();
+          });
+        });
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-ghost';
+        remove.textContent = 'Delete goal';
+        remove.addEventListener('click', function () {
+          if (!window.confirm('Delete ' + goal.name + '?')) return;
+          bb.api('/api/goals/' + goal.id, { method: 'DELETE' }).then(load);
+        });
+        card.appendChild(top);
+        card.appendChild(bar);
+        card.appendChild(form);
+        card.appendChild(remove);
+        wrap.appendChild(card);
+      });
+      box.appendChild(wrap);
+    }
+
+    function load() {
+      bb.api('/api/goals').then(function (res) {
+        if (!res.ok) bb.showError('page-error', res.data.error || 'Could not load goals.');
+        else render(res.data.goals);
+      }).catch(function () {
+        bb.showError('page-error', 'Could not load goals.');
+      });
+    }
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      document.getElementById('goal-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        bb.showError('form-error', '');
+        bb.api('/api/goals', {
+          method: 'POST',
+          body: {
+            name: document.getElementById('name').value,
+            target: Number(document.getElementById('target').value),
+            saved: Number(document.getElementById('saved').value || 0)
+          }
+        }).then(function (res) {
+          if (!res.ok) {
+            bb.showError('form-error', res.data.error || 'Could not add that goal.');
+            return;
+          }
+          document.getElementById('goal-form').reset();
+          document.getElementById('saved').value = '0';
+          load();
+        });
+      });
+      load();
+    });
+  </script>
+</body>
+</html>
