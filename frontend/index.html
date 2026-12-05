@@ -12,122 +12,212 @@
       <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
       <nav aria-label="Main">
         <a href="index.html" aria-current="page">Dashboard</a>
-        <a href="#">Transactions</a>
-        <a href="#">Budgets</a>
-        <a href="#">Goals</a>
-        <a href="#">Reports</a>
-        <a href="#">Settings</a>
+        <a href="transactions.html">Transactions</a>
+        <a href="budgets.html">Budgets</a>
+        <a href="goals.html">Goals</a>
+        <a href="reports.html">Reports</a>
+        <a href="settings.html">Settings</a>
       </nav>
       <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
     </aside>
 
     <main class="content">
-      <div class="topbar">
-        <input type="search" aria-label="Search transactions" placeholder="Search transactions...">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <form class="topbar" action="transactions.html" method="get">
+        <input type="search" name="q" aria-label="Search transactions" placeholder="Search transactions...">
         <span class="user" id="user-name"></span>
-      </div>
+      </form>
 
       <section class="welcome">
         <h1>Welcome back, <span id="first-name"></span>!</h1>
-        <p>Here's your financial overview for this month.</p>
-        <p class="note">Sample data for illustration only.</p>
+        <p id="month-line">Here is your financial overview for this month.</p>
       </section>
 
       <section class="stats" aria-label="Summary">
         <div class="stat stat-income">
           <div class="label">Total Income</div>
-          <div class="value">$3,500</div>
-          <div class="delta">Up 12% from last month</div>
+          <div class="value" id="income-value">—</div>
+          <div class="delta" id="income-delta"></div>
         </div>
         <div class="stat stat-expense">
           <div class="label">Total Expenses</div>
-          <div class="value">$2,180</div>
-          <div class="delta">Up 8% from last month</div>
+          <div class="value" id="expense-value">—</div>
+          <div class="delta" id="expense-delta"></div>
         </div>
         <div class="stat stat-balance">
           <div class="label">Current Balance</div>
-          <div class="value">$1,320</div>
-          <div class="delta">Up 15% from last month</div>
+          <div class="value" id="balance-value">—</div>
+          <div class="delta" id="balance-delta"></div>
         </div>
       </section>
 
       <div class="grid-two">
         <section class="panel" aria-labelledby="spend-h">
           <h2 id="spend-h">Spending Overview</h2>
-          <div class="spend">
-            <div class="donut" role="img" aria-label="Spending split: Housing 35 percent, Food 20, Transport 15, Entertainment 10, Other 20">
-              <div class="donut-inner"><strong>$2,180</strong>Total Expenses</div>
-            </div>
-            <ul class="legend">
-              <li><i style="background:#2563eb"></i>Housing <b>35%</b></li>
-              <li><i style="background:#7c3aed"></i>Food <b>20%</b></li>
-              <li><i style="background:#ea580c"></i>Transport <b>15%</b></li>
-              <li><i style="background:#059669"></i>Entertainment <b>10%</b></li>
-              <li><i style="background:#64748b"></i>Other <b>20%</b></li>
-            </ul>
+          <div class="spend" id="spend-box">
+            <p class="empty">Loading this month's spending…</p>
           </div>
         </section>
 
         <section class="panel" aria-labelledby="tx-h">
           <h2 id="tx-h">Recent Transactions</h2>
-          <ul class="tx">
-            <li><span>Grocery Store<small>Food &middot; Apr 24</small></span><span class="amt">-$54.32</span></li>
-            <li><span>Salary<small>Income &middot; Apr 25</small></span><span class="amt">+$1,800.00</span></li>
-            <li><span>Gas Station<small>Transport &middot; Apr 24</small></span><span class="amt">-$45.00</span></li>
-            <li><span>Netflix<small>Entertainment &middot; Apr 22</small></span><span class="amt">-$15.99</span></li>
-          </ul>
+          <div id="recent-box"><p class="empty">Loading transactions…</p></div>
         </section>
       </div>
 
       <section class="panel" aria-labelledby="bud-h">
         <h2 id="bud-h">Monthly Budget Progress</h2>
-        <div class="budgets">
-          <div class="budget">
-            <div class="top"><span>Food</span><span>$120 / $300</span></div>
-            <div class="bar"><span style="width:40%"></span></div>
-          </div>
-          <div class="budget">
-            <div class="top"><span>Transport</span><span>$100 / $200</span></div>
-            <div class="bar"><span style="width:50%"></span></div>
-          </div>
-          <div class="budget">
-            <div class="top"><span>Entertainment</span><span>$60 / $200</span></div>
-            <div class="bar"><span style="width:30%"></span></div>
-          </div>
-          <div class="budget">
-            <div class="top"><span>Other</span><span>$80 / $150</span></div>
-            <div class="bar"><span style="width:53%"></span></div>
-          </div>
-        </div>
+        <div id="budget-box"><p class="empty">Loading budgets…</p></div>
       </section>
     </main>
   </div>
-
+  <script src="app.js"></script>
   <script>
-    /* Milestone 2: only logged-in users can see the dashboard.
-       The session cookie is HttpOnly, so we ask the backend who is logged in. */
-    fetch('/api/me', { credentials: 'same-origin' })
-      .then(function (res) {
-        if (!res.ok) throw new Error('not logged in');
-        return res.json();
-      })
-      .then(function (data) {
-        var name = data.user.name;
-        // textContent (not innerHTML) so a name can never inject HTML or scripts.
-        document.getElementById('user-name').textContent = name;
-        document.getElementById('first-name').textContent = name.split(' ')[0];
-        document.body.style.visibility = 'visible';
-      })
-      .catch(function () {
-        window.location.replace('login.html');
-      });
+    var bb = window.BudgetBuddy;
 
-    document.getElementById('logout-link').addEventListener('click', function (e) {
-      e.preventDefault();
-      fetch('/api/logout', { method: 'POST', credentials: 'same-origin' })
-        .finally(function () {
-          window.location.replace('login.html');
-        });
+    function changeText(current, previous) {
+      if (!previous) return 'Nothing recorded last month';
+      var change = Math.round(((current - previous) / Math.abs(previous)) * 100);
+      if (!change) return 'Same as last month';
+      return (change > 0 ? 'Up ' : 'Down ') + Math.abs(change) + '% from last month';
+    }
+
+    function renderSpend(categories, expenseCents) {
+      var box = document.getElementById('spend-box');
+      box.textContent = '';
+      if (!categories.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No expenses this month. Add one from Transactions.';
+        box.appendChild(empty);
+        return;
+      }
+      var donut = document.createElement('div');
+      donut.className = 'donut';
+      var stops = [];
+      var cursor = 0;
+      categories.forEach(function (row) {
+        var next = cursor + row.percent;
+        stops.push((bb.COLORS[row.category] || '#64748b') + ' ' + cursor + '% ' + next + '%');
+        cursor = next;
+      });
+      if (cursor < 100) stops.push('#e4e9f2 ' + cursor + '% 100%');
+      donut.style.background = 'conic-gradient(' + stops.join(',') + ')';
+      donut.setAttribute('role', 'img');
+      donut.setAttribute('aria-label', 'Spending by category');
+      var inner = document.createElement('div');
+      inner.className = 'donut-inner';
+      var strong = document.createElement('strong');
+      strong.textContent = bb.money(expenseCents);
+      inner.appendChild(strong);
+      inner.appendChild(document.createTextNode('Total Expenses'));
+      donut.appendChild(inner);
+      var list = document.createElement('ul');
+      list.className = 'legend';
+      categories.forEach(function (row) {
+        var item = document.createElement('li');
+        var swatch = document.createElement('i');
+        swatch.style.background = bb.COLORS[row.category] || '#64748b';
+        var label = document.createElement('span');
+        label.textContent = row.category;
+        var pct = document.createElement('b');
+        pct.textContent = row.percent + '%';
+        item.appendChild(swatch);
+        item.appendChild(label);
+        item.appendChild(pct);
+        list.appendChild(item);
+      });
+      box.appendChild(donut);
+      box.appendChild(list);
+    }
+
+    function renderRecent(rows) {
+      var box = document.getElementById('recent-box');
+      box.textContent = '';
+      if (!rows.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No transactions this month yet.';
+        box.appendChild(empty);
+        return;
+      }
+      var list = document.createElement('ul');
+      list.className = 'tx';
+      rows.forEach(function (row) {
+        var item = document.createElement('li');
+        var left = document.createElement('span');
+        left.appendChild(document.createTextNode(row.description));
+        var small = document.createElement('small');
+        small.textContent = row.category + ' · ' + row.date;
+        left.appendChild(small);
+        var amt = document.createElement('span');
+        amt.className = 'amt ' + (row.type === 'income' ? 'plus' : 'minus');
+        amt.textContent = (row.type === 'income' ? '+' : '-') + bb.money(row.amountCents);
+        item.appendChild(left);
+        item.appendChild(amt);
+        list.appendChild(item);
+      });
+      box.appendChild(list);
+    }
+
+    function renderBudgets(rows) {
+      var box = document.getElementById('budget-box');
+      box.textContent = '';
+      if (!rows.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No budgets for this month. Set them on the Budgets page.';
+        box.appendChild(empty);
+        return;
+      }
+      var wrap = document.createElement('div');
+      wrap.className = 'budgets';
+      rows.forEach(function (row) {
+        var card = document.createElement('div');
+        card.className = 'budget';
+        var top = document.createElement('div');
+        top.className = 'top';
+        var name = document.createElement('span');
+        name.textContent = row.category;
+        var amounts = document.createElement('span');
+        amounts.textContent = bb.money(row.spentCents) + ' / ' + bb.money(row.limitCents);
+        top.appendChild(name);
+        top.appendChild(amounts);
+        var bar = document.createElement('div');
+        bar.className = 'bar' + (row.spentCents > row.limitCents ? ' over' : '');
+        var fill = document.createElement('span');
+        var width = row.limitCents ? Math.min(100, Math.round((row.spentCents / row.limitCents) * 100)) : 0;
+        fill.style.width = width + '%';
+        bar.appendChild(fill);
+        card.appendChild(top);
+        card.appendChild(bar);
+        wrap.appendChild(card);
+      });
+      box.appendChild(wrap);
+    }
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      bb.api('/api/summary?month=' + encodeURIComponent(bb.monthNow())).then(function (res) {
+        if (!res.ok) {
+          bb.showError('page-error', res.data.error || 'Could not load this month.');
+          return;
+        }
+        var data = res.data;
+        document.getElementById('income-value').textContent = bb.money(data.incomeCents);
+        document.getElementById('expense-value').textContent = bb.money(data.expenseCents);
+        document.getElementById('balance-value').textContent = bb.money(data.balanceCents);
+        document.getElementById('income-delta').textContent = changeText(data.incomeCents, data.previous.incomeCents);
+        document.getElementById('expense-delta').textContent = changeText(data.expenseCents, data.previous.expenseCents);
+        document.getElementById('balance-delta').textContent = changeText(data.balanceCents, data.previous.balanceCents);
+        document.getElementById('month-line').textContent = 'Here is your financial overview for ' + data.month + '.';
+        renderSpend(data.categories, data.expenseCents);
+        renderRecent(data.recent);
+        renderBudgets(data.budgets);
+      }).catch(function () {
+        bb.showError('page-error', 'Could not load this month.');
+      });
     });
   </script>
 </body>

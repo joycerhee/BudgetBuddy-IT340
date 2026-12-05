@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Reports</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="visibility:hidden">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="transactions.html">Transactions</a>
+        <a href="budgets.html">Budgets</a>
+        <a href="goals.html">Goals</a>
+        <a href="reports.html" aria-current="page">Reports</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
+    </aside>
+    <main class="content">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <div class="topbar">
+        <h1 style="margin:0;font-size:28px;letter-spacing:-0.03em">Reports</h1>
+        <span class="user" id="user-name"></span>
+      </div>
+      <section class="panel">
+        <form id="month-form" class="filters">
+          <div class="field">
+            <label for="month">Ending month</label>
+            <input id="month" type="month" required>
+          </div>
+          <div class="field" style="align-self:end">
+            <button class="btn btn-inline" type="submit">Update report</button>
+          </div>
+        </form>
+        <div id="report-box"><p class="empty">Loading the last six months…</p></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var bb = window.BudgetBuddy;
+
+    function load() {
+      var month = document.getElementById('month').value;
+      bb.api('/api/reports?month=' + encodeURIComponent(month)).then(function (res) {
+        var box = document.getElementById('report-box');
+        box.textContent = '';
+        if (!res.ok) {
+          bb.showError('page-error', res.data.error || 'Could not load the report.');
+          return;
+        }
+        var max = 1;
+        res.data.months.forEach(function (row) {
+          max = Math.max(max, row.incomeCents, row.expenseCents);
+        });
+        var wrap = document.createElement('div');
+        wrap.className = 'month-row';
+        if (!res.data.months.some(function (row) { return row.incomeCents || row.expenseCents; })) {
+          var empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'No income or expenses in this six-month window.';
+          box.appendChild(empty);
+          return;
+        }
+        res.data.months.forEach(function (row) {
+          var line = document.createElement('div');
+          line.className = 'line';
+          var label = document.createElement('span');
+          label.textContent = row.month;
+          var track = document.createElement('div');
+          track.className = 'bar';
+          var fill = document.createElement('span');
+          fill.style.width = Math.round((row.expenseCents / max) * 100) + '%';
+          track.appendChild(fill);
+          var amounts = document.createElement('span');
+          amounts.textContent = 'In ' + bb.money(row.incomeCents) + ' · Out ' + bb.money(row.expenseCents);
+          line.appendChild(label);
+          line.appendChild(track);
+          line.appendChild(amounts);
+          wrap.appendChild(line);
+        });
+        box.appendChild(wrap);
+      }).catch(function () {
+        bb.showError('page-error', 'Could not load the report.');
+      });
+    }
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      document.getElementById('month').value = bb.monthNow();
+      document.getElementById('month-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        load();
+      });
+      load();
+    });
+  </script>
+</body>
+</html>
