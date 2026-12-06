@@ -626,3 +626,21 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 }
 .tag.saving { background: #e7f8ef; color: #065f46; }
 .tag.loan { background: var(--blue-soft); color: var(--blue-dark); }
+
+/* ---------- Authenticator app (Settings) ---------- */
+.note-text { margin: 0 0 14px; font-size: 14.5px; color: #33405a; max-width: 720px; }
+.secret {
+  display: inline-block;
+  margin: 4px 0 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px dashed #cdd5e2;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 17px;
+  letter-spacing: .08em;
+  word-break: break-all;
+}
+.flash { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.flash.error { background: #fdecec; color: #9b1c1c; }
+.flash.ok { background: #e7f8ef; color: #065f46; }
