@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Reset password</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="auth-page">
+    <aside class="auth-side">
+      <a class="brand" href="login.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <h1>Choose a new password.</h1>
+      <p>We email a 6-digit code to the address on the account. The code expires in 10 minutes.</p>
+    </aside>
+    <main class="auth-main">
+      <form class="form-card" id="forgot-form" action="#" method="post">
+        <div style="text-align:center"><a class="brand brand-dark" href="login.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a></div>
+        <h2>Reset password</h2>
+        <p class="lead" id="lead">Enter the email on your account.</p>
+        <p id="forgot-error" role="alert" hidden style="margin:0 0 14px;color:#b91c1c;font-size:14px;font-weight:600"></p>
+        <p id="forgot-notice" role="status" hidden style="margin:0 0 14px;color:#047857;font-size:14px;font-weight:600"></p>
+
+        <div class="field" id="email-field">
+          <label for="email">Email Address</label>
+          <input id="email" name="email" type="email" placeholder="Enter your email" autocomplete="email" required>
+        </div>
+
+        <div id="reset-step" hidden>
+          <div class="field">
+            <label for="code">Email code</label>
+            <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+          </div>
+          <div class="field">
+            <label for="password">New password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
+          </div>
+        </div>
+
+        <button class="btn" id="submit-button" type="submit">Send code</button>
+        <p class="switch"><a href="login.html">Back to log in</a></p>
+      </form>
+    </main>
+  </div>
+  <script>
+    var form = document.getElementById('forgot-form');
+    var errorBox = document.getElementById('forgot-error');
+    var notice = document.getElementById('forgot-notice');
+    var button = document.getElementById('submit-button');
+    var challengeId = '';
+
+    function showError(message) {
+      notice.hidden = true;
+      errorBox.textContent = message;
+      errorBox.hidden = false;
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      errorBox.hidden = true;
+      button.disabled = true;
+      if (!challengeId) {
+        button.textContent = 'Sending...';
+        fetch('/api/password/forgot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email: document.getElementById('email').value })
+        })
+          .then(function (res) { return res.json().catch(function () { return {}; }); })
+          .then(function (data) {
+            if (!data.ok) {
+              showError(data.error || 'Could not send a code.');
+              return;
+            }
+            challengeId = data.challengeId;
+            document.getElementById('email-field').hidden = true;
+            document.getElementById('reset-step').hidden = false;
+            document.getElementById('lead').textContent = 'If that email has an account, the code is on its way.';
+            button.textContent = 'Update password';
+          })
+          .catch(function () { showError('Could not reach the server. Please try again.'); })
+          .finally(function () { button.disabled = false; });
+        return;
+      }
+
+      button.textContent = 'Updating...';
+      fetch('/api/password/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          challengeId: challengeId,
+          code: document.getElementById('code').value,
+          password: document.getElementById('password').value
+        })
+      })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.ok && data.ok) window.location.href = 'login.html?reset=1';
+            else showError(data.error || 'That code is incorrect or expired.');
+          });
+        })
+        .catch(function () { showError('Could not reach the server. Please try again.'); })
+        .finally(function () {
+          button.disabled = false;
+          button.textContent = 'Update password';
+        });
+    });
+  </script>
+</body>
+</html>

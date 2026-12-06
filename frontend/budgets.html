@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Budgets</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="visibility:hidden">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="transactions.html">Transactions</a>
+        <a href="budgets.html" aria-current="page">Budgets</a>
+        <a href="goals.html">Goals</a>
+        <a href="reports.html">Reports</a>
+        <a href="settings.html">Settings</a>
+      </nav>
+      <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
+    </aside>
+    <main class="content">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <div class="topbar">
+        <h1 style="margin:0;font-size:28px;letter-spacing:-0.03em">Budgets</h1>
+        <span class="user" id="user-name"></span>
+      </div>
+      <section class="panel">
+        <form id="month-form" class="filters">
+          <div class="field">
+            <label for="month">Month</label>
+            <input id="month" type="month" required>
+          </div>
+          <div class="field" style="align-self:end">
+            <button class="btn btn-inline" type="submit">Show month</button>
+          </div>
+        </form>
+        <p id="form-error" class="form-error" hidden></p>
+        <div id="budget-box"><p class="empty">Loading budgets…</p></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var bb = window.BudgetBuddy;
+
+    function load() {
+      var month = document.getElementById('month').value;
+      Promise.all([
+        bb.api('/api/budgets?month=' + encodeURIComponent(month)),
+        bb.api('/api/summary?month=' + encodeURIComponent(month))
+      ]).then(function (results) {
+        if (!results[0].ok || !results[1].ok) {
+          bb.showError('page-error', 'Could not load budgets.');
+          return;
+        }
+        var limits = {};
+        var ids = {};
+        results[0].data.budgets.forEach(function (row) {
+          limits[row.category] = row.limitCents;
+          ids[row.category] = row.id;
+        });
+        var spent = {};
+        results[1].data.categories.forEach(function (row) { spent[row.category] = row.cents; });
+        var box = document.getElementById('budget-box');
+        box.textContent = '';
+        var wrap = document.createElement('div');
+        wrap.className = 'budgets';
+        bb.EXPENSE.forEach(function (category) {
+          var card = document.createElement('form');
+          card.className = 'budget';
+          var top = document.createElement('div');
+          top.className = 'top';
+          var name = document.createElement('span');
+          name.textContent = category;
+          var status = document.createElement('span');
+          var used = spent[category] || 0;
+          status.textContent = limits[category] ? bb.money(used) + ' of ' + bb.money(limits[category]) : bb.money(used) + ' spent';
+          top.appendChild(name);
+          top.appendChild(status);
+          var bar = document.createElement('div');
+          bar.className = 'bar' + (limits[category] && used > limits[category] ? ' over' : '');
+          var fill = document.createElement('span');
+          fill.style.width = limits[category] ? Math.min(100, Math.round((used / limits[category]) * 100)) + '%' : '0%';
+          bar.appendChild(fill);
+          var field = document.createElement('div');
+          field.className = 'field';
+          field.style.marginTop = '12px';
+          var label = document.createElement('label');
+          label.textContent = 'Monthly limit';
+          var input = document.createElement('input');
+          input.type = 'number';
+          input.min = '0.01';
+          input.step = '0.01';
+          input.required = true;
+          input.value = limits[category] ? (limits[category] / 100).toFixed(2) : '';
+          input.setAttribute('aria-label', category + ' monthly limit');
+          var save = document.createElement('button');
+          save.className = 'btn btn-inline';
+          save.type = 'submit';
+          save.textContent = limits[category] ? 'Update' : 'Set budget';
+          field.appendChild(label);
+          field.appendChild(input);
+          card.appendChild(top);
+          card.appendChild(bar);
+          card.appendChild(field);
+          card.appendChild(save);
+          if (ids[category]) {
+            var remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'btn btn-ghost';
+            remove.style.marginTop = '8px';
+            remove.textContent = 'Remove';
+            remove.addEventListener('click', function () {
+              bb.api('/api/budgets/' + ids[category], { method: 'DELETE' }).then(load);
+            });
+            card.appendChild(remove);
+          }
+          card.addEventListener('submit', function (event) {
+            event.preventDefault();
+            bb.api('/api/budgets', {
+              method: 'PUT',
+              body: { month: month, category: category, amount: Number(input.value) }
+            }).then(function (res) {
+              if (!res.ok) bb.showError('form-error', res.data.error || 'Could not save that budget.');
+              else load();
+            });
+          });
+          wrap.appendChild(card);
+        });
+        box.appendChild(wrap);
+      }).catch(function () {
+        bb.showError('page-error', 'Could not load budgets.');
+      });
+    }
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      document.getElementById('month').value = bb.monthNow();
+      document.getElementById('month-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        load();
+      });
+      load();
+    });
+  </script>
+</body>
+</html>
