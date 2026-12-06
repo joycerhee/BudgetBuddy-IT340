@@ -644,3 +644,8 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .flash { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; }
 .flash.error { background: #fdecec; color: #9b1c1c; }
 .flash.ok { background: #e7f8ef; color: #065f46; }
+
+/* ---------- CSV download link (Transactions) ---------- */
+a.btn { text-decoration: none; white-space: nowrap; }
+#export-link { height: 42px; }
+

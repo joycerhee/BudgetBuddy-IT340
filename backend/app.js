@@ -9,6 +9,7 @@ const { mountLedger } = require('./ledger');
 const { mountDebts } = require('./debts');
 const { mountAdvice } = require('./advice');
 const twoFactor = require('./twofactor');
+const { mountExport } = require('./export');
 
 const HOUR = 60 * 60;
 const CODE_MINUTES = 10;
@@ -398,6 +399,7 @@ async function createApp(store, options) {
     });
   }));
 
+  mountExport(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
   mountLedger(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
   mountDebts(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
   mountAdvice(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
