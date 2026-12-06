@@ -1,0 +1,146 @@
+# What changed in BudgetBuddy
+
+This note is for review. It describes the original course repository, what was added for a working site, and how each new piece behaves. Nothing here has been pushed to `joycerhee/BudgetBuddy-IT340`.
+
+The starting point was the public repo at https://github.com/joycerhee/BudgetBuddy-IT340 (commit history through 24 Nov 2026). That repo already had Milestone 1 pages and a Milestone 2 API.
+
+## What was already there
+
+- `frontend/index.html`, `login.html`, `register.html`, and `style.css`. The dashboard showed sample numbers, not saved records.
+- `backend/server.js`, one Express file. It could register, log in, log out, and read the current user.
+- Passwords were hashed with Node's built-in scrypt. Email and name were checked as plain strings so a JSON object could not be sent as a MongoDB operator.
+- Sessions were random tokens. Only a SHA-256 hash of the token was stored. The cookie was `HttpOnly`.
+- Logs were one JSON line per event on stdout, which systemd sends to the journal on the BackEnd VM.
+- `backend/bb-backend.service` and `backend/.env.example` described the class VMs: Nginx on the front end, this API on the back end, MongoDB on the database VM.
+
+That behavior is still the base. The single `server.js` file was split so the new routes could sit beside it. `server.js` now only connects storage and starts listening.
+
+## Files added
+
+| File | Role |
+| --- | --- |
+| `backend/app.js` | Express app: accounts, email codes, sessions, activity, static pages |
+| `backend/security.js` | Validation, scrypt passwords, code hashes, cross-site check, rate limits |
+| `backend/mail.js` | Sends one email through the Resend HTTP API |
+| `backend/store.js` | MongoDB when `MONGO_URL` is set, otherwise a JSON file |
+| `backend/ledger.js` | Transactions, search, budgets, goals, summary, reports |
+| `backend/test/auth.test.js` | Register, email code, logout, bad password, cross-site block, password reset |
+| `backend/test/ledger.test.js` | Search stays on one account, budgets, goals |
+| `frontend/app.js` | Shared browser helpers: API calls, money format, sign-in gate |
+| `frontend/forgot.html` | Request a reset code and set a new password |
+| `frontend/transactions.html` | Add, edit, delete, and search transactions |
+| `frontend/budgets.html` | Monthly limits compared with spending |
+| `frontend/goals.html` | Savings goals |
+| `frontend/reports.html` | Six-month income and expenses |
+| `frontend/settings.html` | Name change and the activity log |
+| `docs/network.md` | UFW expectations for the class VMs |
+| `docs/AI_USAGE.md` | What an AI assistant generated |
+| `package.json` | Starts the API from the repo root |
+
+## Files changed
+
+- `frontend/login.html` now has a second step for the 6-digit code, a remember-me flag that is actually sent, and a link to `forgot.html`.
+- `frontend/index.html` no longer shows the sample $3,500 / $2,180 figures. It loads `/api/summary` for the signed-in person. The sidebar links go to the new pages.
+- `frontend/style.css` gained styles for forms, empty states, errors, and the report rows. The original colors and layout are unchanged.
+- `backend/.env.example` lists `RESEND_API_KEY`, `RESEND_FROM`, and `COOKIE_SECURE`.
+- `README.md` explains how to run the full site.
+
+`frontend/register.html` still posts the same name, email, and password. The only server change around registration is that the hash event is also stored in the activity log.
+
+## How sign-in works
+
+1. The register form sends `POST /api/register` with JSON. The server checks that the name, email, and password are ordinary strings. The password must be 8 to 128 characters. scrypt produces `scrypt$<salt>$<hash>`. The hash is what gets stored. The log line says `password_hashed` and the algorithm name. It does not include the password or the hash.
+2. The login form sends `POST /api/login` with email, password, and whether "Remember me" was checked. Unknown emails and wrong passwords both run one scrypt check, so the timing is similar, and both return "Incorrect email or password."
+3. When the password is correct and Resend is configured, the server makes a 6-digit code, stores only `SHA-256(challenge id + code)`, and emails the code. The response is `{ mfaRequired: true, challengeId }`. No session cookie is set yet.
+4. The login page then shows the code box. `POST /api/mfa/verify` compares the code with `crypto.timingSafeEqual`. Five wrong tries, or 10 minutes, burns the code. A match deletes the challenge, creates a session, and sets the cookie.
+5. "Resend code" calls `POST /api/mfa/resend`. It replaces the hash. The old code stops working.
+6. Remember me keeps the cookie for 14 days. Otherwise it lasts 1 hour. Logout deletes that session.
+
+If `RESEND_API_KEY` is empty, `backend/mail.js` reports that mail was skipped. Login still creates a session and the dashboard shows a notice that the email step was skipped. On the class VM, set the key and the code becomes required. The preview on this machine does not receive the key, so the skip path is what you see here.
+
+Password reset uses the same code machinery with purpose `reset`:
+
+- `POST /api/password/forgot` always answers the same way, whether or not the email exists, so the form does not reveal who has an account.
+- `POST /api/password/reset` checks the code, hashes the new password with scrypt, and replaces the stored hash.
+
+A state-changing request is refused unless `Sec-Fetch-Site` is `same-origin` or `none`. If that header is missing, `Origin` must be present and must not be the string `null`. That blocks another website from submitting the form with the visitor's cookie. Login and register are also limited to 10 tries per IP per minute. Email sends are limited to 5 per address per hour.
+
+## How the budget records work
+
+Every ledger route requires the session cookie. The query always includes that user's id. A second account cannot read or delete the first account's rows. Tests in `backend/test/ledger.test.js` cover that.
+
+Amounts are stored as integer cents. The browser sends dollars (`12.50`). The server rounds to cents (`1250`) and rejects zero, negatives, and amounts over $1,000,000. Dates must be `YYYY-MM-DD`. Categories must be one of the fixed lists:
+
+- Expenses: Housing, Food, Transport, Entertainment, Utilities, Health, Shopping, Other
+- Income: Salary, Refund, Gift, Other
+
+An account can hold 2,000 transactions and 20 goals. Writes are limited to 40 per user per minute.
+
+| Action | Request |
+| --- | --- |
+| List or search | `GET /api/transactions?q=&type=&category=&from=&to=` |
+| Add | `POST /api/transactions` |
+| Edit | `PATCH /api/transactions/:id` |
+| Delete | `DELETE /api/transactions/:id` |
+| Month totals | `GET /api/summary?month=YYYY-MM` |
+| Six months | `GET /api/reports?month=YYYY-MM` |
+| List budgets | `GET /api/budgets?month=YYYY-MM` |
+| Save a limit | `PUT /api/budgets` with month, category, and amount |
+| Remove a limit | `DELETE /api/budgets/:id` |
+| List goals | `GET /api/goals` |
+| Add a goal | `POST /api/goals` |
+| Add savings or edit | `PATCH /api/goals/:id` with `add`, `saved`, `name`, or `target` |
+| Delete a goal | `DELETE /api/goals/:id` |
+| Change name | `PATCH /api/me` |
+| Activity | `GET /api/activity` |
+
+Search compares the description on the server. The text is escaped before it is used as a MongoDB regular expression, so a search for `.*` does not match everything. Results are capped at 200 rows. Each search writes a `transactions_searched` log line. The activity page shows that a search happened. It does not show the search text.
+
+The summary adds income and expenses for the requested month, compares them with the previous month, groups expenses by category for the donut, and attaches each budget to the amount spent in that category. The report does the same totals for the six months ending at the chosen month.
+
+The dashboard, transactions, budgets, goals, reports, and settings pages call these routes through `frontend/app.js`. Text from the server is placed with `textContent`, not `innerHTML`. If `/api/me` is not logged in, those pages send the browser back to `login.html`.
+
+## How storage works
+
+`backend/store.js` is the only place that talks to the database.
+
+- With `MONGO_URL`, it uses the `mongodb` driver and the database name in `DB_NAME` (default `budgetbuddy`). Users, sessions, challenges, logs, transactions, budgets, and goals are separate collections. Email is unique. Sessions and challenges expire on their `expiresAt` field. A budget is unique per user, month, and category.
+- Without `MONGO_URL`, the same operations read and write `data/store.json`. That file is gitignored. It is there so the site can be tried before the database VM is reachable. On the class network, set `MONGO_URL` and the JSON file is not used.
+
+## How logging works
+
+Two copies of each event exist.
+
+- stdout: one JSON object per line, same idea as Milestone 2. On the VM, `journalctl -u bb-backend` shows it. That is the system log.
+- The `logs` collection, or the `logs` array in the JSON file: the same event for a known user. Settings reads `GET /api/activity` and shows the last 40 events for that user only. That is the custom log.
+
+Events you should be able to point at in a demo: `password_hashed`, `code_hashed`, `mfa_sent`, `mfa_success`, `mfa_failed`, `login_success`, `login_failed`, `transaction_created`, `transactions_searched`, `budget_saved`, `goal_created`.
+
+## What this maps to in the course list
+
+| Course item | Where it is |
+| --- | --- |
+| Username and password | Register and login |
+| Email code (the chosen second step) | Resend, `/api/mfa/verify` |
+| Password hashing | scrypt in `backend/security.js`, and the activity line that says so |
+| API search | `GET /api/transactions` |
+| Logging | stdout plus the Settings activity list |
+| No SQL injection | String checks, no request body spread into a query |
+| Firewall notes | `docs/network.md`. The rules are documented for the VMs. This repo does not configure UFW itself. |
+
+## What was left alone
+
+- The navy and blue visual design.
+- scrypt instead of bcrypt. The course list asks for approval before adding tools that are not on it. bcrypt was the example they gave, so hashing stayed inside Node.
+- React, Angular, and Vue were not introduced. The pages are still HTML, CSS, and a small script, which matches the milestone 1 pages.
+- The systemd unit still runs `node server.js` from the backend directory.
+
+## How to try it while reviewing
+
+```bash
+npm install
+npm test
+PORT=4317 HOST=127.0.0.1 npm start
+```
+
+Open the login page. With no Resend key in this environment, a correct password signs you in and the dashboard explains that the email code was skipped. Register, add a transaction, search for its description, set a food budget, and open Settings to see the hash and search events.
