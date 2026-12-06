@@ -100,6 +100,16 @@
     box.textContent = message || '';
   }
 
+  /* On phones the menu is one sideways-scrolling row; start it at the current page. */
+  function showCurrentNav() {
+    var nav = document.querySelector('.sidebar nav');
+    var here = nav && nav.querySelector('[aria-current="page"]');
+    if (!here || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showCurrentNav);
+  else showCurrentNav();
+
   window.BudgetBuddy = {
     api: api,
     money: money,

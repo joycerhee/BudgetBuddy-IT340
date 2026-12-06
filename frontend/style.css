@@ -649,3 +649,34 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 a.btn { text-decoration: none; white-space: nowrap; }
 #export-link { height: 42px; }
 
+/* ---------- Phones ----------
+   With 9 pages the stacked menu filled a third of the screen, and rows
+   with Edit and Delete buttons were wider than the phone, so the browser
+   zoomed out. The menu becomes one row you swipe sideways, and list rows
+   put their buttons on a second line. */
+@media (max-width: 860px) {
+  .sidebar { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px 10px; }
+  .sidebar .brand { padding: 0; }
+  .sidebar nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sidebar nav::-webkit-scrollbar { display: none; }
+  .sidebar nav a { flex: 0 0 auto; padding: 8px 12px; font-size: 14px; }
+  .sidebar .logout { position: absolute; top: 14px; right: 16px; margin: 0; padding: 6px 10px !important; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: relative; min-width: 0; }
+  .topbar h1 { font-size: 24px !important; }
+  .tx li { flex-wrap: wrap; }
+  .tx li > span:first-child { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+  .tx .actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  .mini-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mini { padding: 12px 14px; }
+  .mini strong { font-size: 18px; }
+  .filters .field { flex: 1 1 100%; }
+}
