@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BudgetBuddy - Settings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body style="visibility:hidden">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="index.html"><span class="logo" aria-hidden="true"></span>BudgetBuddy</a>
+      <nav aria-label="Main">
+        <a href="index.html">Dashboard</a>
+        <a href="transactions.html">Transactions</a>
+        <a href="budgets.html">Budgets</a>
+        <a href="goals.html">Goals</a>
+        <a href="reports.html">Reports</a>
+        <a href="settings.html" aria-current="page">Settings</a>
+      </nav>
+      <a class="logout" id="logout-link" href="login.html" style="color:#c9d6ea;font-weight:600;text-decoration:none;padding:11px 14px">Logout</a>
+    </aside>
+    <main class="content">
+      <p id="app-notice" class="banner" hidden></p>
+      <p id="page-error" class="page-error" hidden></p>
+      <div class="topbar">
+        <h1 style="margin:0;font-size:28px;letter-spacing:-0.03em">Settings</h1>
+        <span class="user" id="user-name"></span>
+      </div>
+      <div class="grid-two">
+        <section class="panel" aria-labelledby="profile-h">
+          <h2 id="profile-h">Profile</h2>
+          <p id="form-error" class="form-error" hidden></p>
+          <p id="form-notice" role="status" hidden style="color:#047857;font-weight:600"></p>
+          <form id="profile-form">
+            <div class="field">
+              <label for="name">Full name</label>
+              <input id="name" type="text" maxlength="100" required>
+            </div>
+            <div class="field">
+              <label for="email">Email</label>
+              <input id="email" type="email" disabled>
+            </div>
+            <button class="btn btn-inline" type="submit">Save name</button>
+          </form>
+          <p class="lead" style="margin-top:18px">Sign-in sends a 6-digit code through Resend after the password check. Passwords are stored with scrypt. The code is stored as a SHA-256 hash and expires in 10 minutes.</p>
+        </section>
+        <section class="panel" aria-labelledby="log-h">
+          <h2 id="log-h">Your activity log</h2>
+          <ul class="activity" id="activity"><li>Loading activity…</li></ul>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="app.js"></script>
+  <script>
+    var bb = window.BudgetBuddy;
+    var labels = {
+      register_success: 'Account created',
+      password_hashed: 'Password hashed with scrypt',
+      code_hashed: 'One-time code hashed with SHA-256',
+      login_success: 'Signed in',
+      login_failed: 'Failed sign-in attempt',
+      mfa_sent: 'Sign-in code emailed',
+      mfa_success: 'Email code accepted',
+      mfa_failed: 'Email code rejected',
+      mfa_unavailable: 'Email code skipped because Resend is not configured',
+      logout: 'Signed out',
+      password_reset: 'Password reset',
+      reset_sent: 'Password reset code emailed',
+      transaction_created: 'Transaction added',
+      transaction_updated: 'Transaction edited',
+      transaction_deleted: 'Transaction removed',
+      transactions_searched: 'Transactions searched',
+      budget_saved: 'Budget saved',
+      budget_deleted: 'Budget removed',
+      goal_created: 'Goal created',
+      goal_updated: 'Goal updated',
+      goal_deleted: 'Goal deleted',
+      profile_updated: 'Name updated'
+    };
+
+    bb.requireUser().then(function (user) {
+      if (!user) return;
+      document.getElementById('name').value = user.name;
+      document.getElementById('email').value = user.email;
+      document.getElementById('profile-form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        bb.showError('form-error', '');
+        bb.api('/api/me', { method: 'PATCH', body: { name: document.getElementById('name').value } }).then(function (res) {
+          if (!res.ok) {
+            bb.showError('form-error', res.data.error || 'Could not save your name.');
+            return;
+          }
+          document.getElementById('user-name').textContent = res.data.user.name;
+          var notice = document.getElementById('form-notice');
+          notice.hidden = false;
+          notice.textContent = 'Name saved.';
+          loadActivity();
+        });
+      });
+      loadActivity();
+    });
+
+    function loadActivity() {
+      bb.api('/api/activity').then(function (res) {
+        var list = document.getElementById('activity');
+        list.textContent = '';
+        if (!res.ok) {
+          var fail = document.createElement('li');
+          fail.textContent = 'Could not load activity.';
+          list.appendChild(fail);
+          return;
+        }
+        if (!res.data.events.length) {
+          var empty = document.createElement('li');
+          empty.textContent = 'No activity yet.';
+          list.appendChild(empty);
+          return;
+        }
+        res.data.events.forEach(function (event) {
+          var item = document.createElement('li');
+          item.appendChild(document.createTextNode(labels[event.event] || 'Activity recorded'));
+          var small = document.createElement('small');
+          var when = new Date(event.time);
+          small.textContent = when.toLocaleString() + (event.ip ? ' · ' + event.ip : '');
+          item.appendChild(small);
+          list.appendChild(item);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
