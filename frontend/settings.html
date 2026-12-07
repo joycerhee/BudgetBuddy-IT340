@@ -15,6 +15,9 @@
         <a href="transactions.html">Transactions</a>
         <a href="budgets.html">Budgets</a>
         <a href="goals.html">Goals</a>
+        <a href="debts.html">Debts</a>
+        <a href="tips.html">Tips</a>
+        <a href="resources.html">Resources</a>
         <a href="reports.html">Reports</a>
         <a href="settings.html" aria-current="page">Settings</a>
       </nav>
@@ -50,6 +53,53 @@
           <ul class="activity" id="activity"><li>Loading activity…</li></ul>
         </section>
       </div>
+
+      <section class="panel" aria-labelledby="app-mfa-h" style="margin-top:20px">
+        <h2 id="app-mfa-h">Authenticator app <small class="muted" id="app-mfa-status"></small></h2>
+        <p id="app-mfa-msg" role="status" hidden></p>
+
+        <div id="app-mfa-off" hidden>
+          <p class="note-text">Optional. Instead of an emailed code, sign in with a 6-digit code from an app on your phone (Google Authenticator, Microsoft Authenticator, Authy). The code changes every 30 seconds and works without email.</p>
+          <button class="btn btn-inline" type="button" id="app-mfa-start">Set up authenticator app</button>
+        </div>
+
+        <div id="app-mfa-setup" hidden>
+          <ol class="how">
+            <li>In your authenticator app choose <strong>Add account</strong>, then <strong>Enter a setup key</strong>.</li>
+            <li>Account name: <strong id="app-mfa-account"></strong>. Key type: <strong>Time based</strong>.</li>
+            <li>Type in this key:</li>
+          </ol>
+          <p class="secret" id="app-mfa-secret"></p>
+          <p class="muted" style="margin:0 0 16px">On your phone? <a id="app-mfa-link" href="#">Open it in your authenticator app</a>.</p>
+          <form id="app-mfa-enable" class="filters">
+            <div class="field">
+              <label for="app-mfa-code">Code from the app</label>
+              <input id="app-mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required>
+            </div>
+            <div class="field" style="align-self:end;flex-direction:row;gap:8px">
+              <button class="btn btn-inline" type="submit">Verify and turn on</button>
+              <button class="btn btn-ghost" type="button" id="app-mfa-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="app-mfa-on" hidden>
+          <p class="note-text">Sign-in asks for the code from your authenticator app instead of an emailed code. To turn it off, enter your password and a current code.</p>
+          <form id="app-mfa-disable" class="filters">
+            <div class="field">
+              <label for="app-mfa-password">Password</label>
+              <input id="app-mfa-password" type="password" autocomplete="current-password" required>
+            </div>
+            <div class="field">
+              <label for="app-mfa-off-code">Current code</label>
+              <input id="app-mfa-off-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required>
+            </div>
+            <div class="field" style="align-self:end">
+              <button class="btn btn-ghost" type="submit">Turn off</button>
+            </div>
+          </form>
+        </div>
+      </section>
     </main>
   </div>
   <script src="app.js"></script>
@@ -77,7 +127,19 @@
       goal_created: 'Goal created',
       goal_updated: 'Goal updated',
       goal_deleted: 'Goal deleted',
-      profile_updated: 'Name updated'
+      profile_updated: 'Name updated',
+      debt_created: 'Debt added',
+      debt_updated: 'Debt edited',
+      debt_deleted: 'Debt removed',
+      tips_viewed: 'Tips checked',
+      resources_searched: 'Resources searched',
+      app_mfa_setup_started: 'Authenticator app setup started',
+      app_mfa_enabled: 'Authenticator app turned on',
+      app_mfa_enable_failed: 'Authenticator app code rejected during setup',
+      app_mfa_disabled: 'Authenticator app turned off',
+      app_mfa_disable_failed: 'Failed attempt to turn off the authenticator app',
+      app_mfa_requested: 'Password accepted, waiting for app code',
+      transactions_exported: 'Transactions downloaded as CSV'
     };
 
     bb.requireUser().then(function (user) {
@@ -100,7 +162,75 @@
         });
       });
       loadActivity();
+      setupAppMfa(user);
     });
+
+    function setupAppMfa(user) {
+      var msg = document.getElementById('app-mfa-msg');
+
+      function say(text, good) {
+        msg.textContent = text;
+        msg.className = good ? 'flash ok' : 'flash error';
+        msg.hidden = !text;
+      }
+
+      function show(state) {
+        ['off', 'setup', 'on'].forEach(function (name) {
+          document.getElementById('app-mfa-' + name).hidden = name !== state;
+        });
+        document.getElementById('app-mfa-status').textContent = state === 'on' ? 'On' : 'Off';
+      }
+
+      document.getElementById('app-mfa-account').textContent = 'BudgetBuddy (' + user.email + ')';
+
+      document.getElementById('app-mfa-start').addEventListener('click', function () {
+        say('');
+        bb.api('/api/mfa/app/setup', { method: 'POST' }).then(function (res) {
+          if (!res.ok) return say(res.data.error || 'Could not start setup.');
+          document.getElementById('app-mfa-secret').textContent = res.data.secret.match(/.{1,4}/g).join(' ');
+          document.getElementById('app-mfa-link').href = res.data.otpauthUrl;
+          show('setup');
+          document.getElementById('app-mfa-code').focus();
+        });
+      });
+
+      document.getElementById('app-mfa-cancel').addEventListener('click', function () {
+        say('');
+        show('off');
+      });
+
+      document.getElementById('app-mfa-enable').addEventListener('submit', function (event) {
+        event.preventDefault();
+        bb.api('/api/mfa/app/enable', { method: 'POST', body: { code: document.getElementById('app-mfa-code').value } }).then(function (res) {
+          if (!res.ok) return say(res.data.error || 'Could not turn it on.');
+          document.getElementById('app-mfa-enable').reset();
+          show('on');
+          say('Authenticator app is on. You will need it the next time you sign in.', true);
+          loadActivity();
+        });
+      });
+
+      document.getElementById('app-mfa-disable').addEventListener('submit', function (event) {
+        event.preventDefault();
+        bb.api('/api/mfa/app/disable', {
+          method: 'POST',
+          body: {
+            password: document.getElementById('app-mfa-password').value,
+            code: document.getElementById('app-mfa-off-code').value
+          }
+        }).then(function (res) {
+          if (!res.ok) return say(res.data.error || 'Could not turn it off.');
+          document.getElementById('app-mfa-disable').reset();
+          show('off');
+          say('Authenticator app is off. Sign-in uses the emailed code again.', true);
+          loadActivity();
+        });
+      });
+
+      bb.api('/api/mfa/app').then(function (res) {
+        show(res.ok && res.data.enabled ? 'on' : 'off');
+      });
+    }
 
     function loadActivity() {
       bb.api('/api/activity').then(function (res) {

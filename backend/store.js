@@ -61,6 +61,7 @@ function createFileStore(filePath) {
         transactions: [],
         budgets: [],
         goals: [],
+        debts: [],
         logs: []
       };
     }
@@ -169,6 +170,14 @@ function createFileStore(filePath) {
     listLogs(userId) {
       return update(function (data) {
         return data.logs.filter(function (row) { return row.userId === userId; }).slice(-40).reverse();
+      });
+    },
+    updateUserTotp(id, totp) {
+      return update(function (data) {
+        const user = data.users.find(function (row) { return row.id === id; });
+        if (!user) return false;
+        user.totp = totp;
+        return true;
       });
     },
     updateUserName(id, name) {
@@ -284,6 +293,37 @@ function createFileStore(filePath) {
         });
         return data.goals.length !== before;
       });
+    },
+    listDebts(userId) {
+      return update(function (data) {
+        return (data.debts || []).filter(function (row) { return row.userId === userId; });
+      });
+    },
+    findDebt(userId, id) {
+      return update(function (data) {
+        return (data.debts || []).find(function (row) { return row.userId === userId && row.id === id; }) || null;
+      });
+    },
+    saveDebt(doc) {
+      return update(function (data) {
+        data.debts = data.debts || [];
+        const index = data.debts.findIndex(function (row) {
+          return row.userId === doc.userId && row.id === doc.id;
+        });
+        if (index === -1) data.debts.push(doc);
+        else data.debts[index] = doc;
+        return doc;
+      });
+    },
+    deleteDebt(userId, id) {
+      return update(function (data) {
+        data.debts = data.debts || [];
+        const before = data.debts.length;
+        data.debts = data.debts.filter(function (row) {
+          return !(row.userId === userId && row.id === id);
+        });
+        return data.debts.length !== before;
+      });
     }
   };
 }
@@ -296,6 +336,21 @@ function createMongoStore(db) {
   const transactions = db.collection('transactions');
   const budgets = db.collection('budgets');
   const goals = db.collection('goals');
+  const debts = db.collection('debts');
+
+  function debtFrom(row) {
+    if (!row) return null;
+    return {
+      id: row._id,
+      userId: row.userId,
+      name: row.name,
+      type: row.type,
+      balanceCents: row.balanceCents,
+      rateBp: row.rateBp,
+      minimumCents: row.minimumCents,
+      createdAt: row.createdAt
+    };
+  }
 
   function userFrom(doc) {
     if (!doc) return null;
@@ -304,7 +359,8 @@ function createMongoStore(db) {
       name: doc.name,
       email: doc.email,
       passwordHash: doc.passwordHash,
-      createdAt: doc.createdAt
+      createdAt: doc.createdAt,
+      totp: doc.totp || null
     };
   }
 
@@ -406,6 +462,12 @@ function createMongoStore(db) {
       return rows.map(function (row) {
         return { time: row.time, event: row.event, ip: row.ip || '', email: row.email || '' };
       });
+    },
+    async updateUserTotp(id, totp) {
+      const oid = toObjectId(id);
+      if (!oid) return false;
+      const result = await users.updateOne({ _id: oid }, { $set: { totp: totp } });
+      return result.matchedCount === 1;
     },
     async updateUserName(id, name) {
       const oid = toObjectId(id);
@@ -548,6 +610,29 @@ function createMongoStore(db) {
       const result = await goals.deleteOne({ _id: id, userId: userId });
       return result.deletedCount === 1;
     },
+    async listDebts(userId) {
+      const rows = await debts.find({ userId: userId }).toArray();
+      return rows.map(debtFrom);
+    },
+    async findDebt(userId, id) {
+      return debtFrom(await debts.findOne({ _id: id, userId: userId }));
+    },
+    async saveDebt(doc) {
+      await debts.replaceOne({ _id: doc.id, userId: doc.userId }, {
+        userId: doc.userId,
+        name: doc.name,
+        type: doc.type,
+        balanceCents: doc.balanceCents,
+        rateBp: doc.rateBp,
+        minimumCents: doc.minimumCents,
+        createdAt: doc.createdAt
+      }, { upsert: true });
+      return doc;
+    },
+    async deleteDebt(userId, id) {
+      const result = await debts.deleteOne({ _id: id, userId: userId });
+      return result.deletedCount === 1;
+    },
     async ensureIndexes() {
       await users.createIndex({ email: 1 }, { unique: true });
       await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
@@ -556,6 +641,7 @@ function createMongoStore(db) {
       await transactions.createIndex({ userId: 1, date: -1 });
       await budgets.createIndex({ userId: 1, month: 1, category: 1 }, { unique: true });
       await goals.createIndex({ userId: 1 });
+      await debts.createIndex({ userId: 1 });
     }
   };
 }

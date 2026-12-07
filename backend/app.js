@@ -6,6 +6,10 @@ const crypto = require('crypto');
 const security = require('./security');
 const mailer = require('./mail');
 const { mountLedger } = require('./ledger');
+const { mountDebts } = require('./debts');
+const { mountAdvice } = require('./advice');
+const twoFactor = require('./twofactor');
+const { mountExport } = require('./export');
 
 const HOUR = 60 * 60;
 const CODE_MINUTES = 10;
@@ -211,6 +215,22 @@ async function createApp(store, options) {
       return res.status(401).json({ ok: false, error: 'Incorrect email or password.' });
     }
 
+    if (twoFactor.isOn(user)) {
+      const challenge = {
+        id: security.newId(),
+        userId: user.id,
+        email: user.email,
+        purpose: 'app',
+        codeHash: '',
+        expiresAt: new Date(Date.now() + CODE_MINUTES * 60 * 1000).toISOString(),
+        attempts: 0,
+        remember: body.remember === true
+      };
+      await store.insertChallenge(challenge);
+      await record('app_mfa_requested', { userId: user.id, email: email, ip: req.ip });
+      return res.json({ ok: true, mfaRequired: true, method: 'app', challengeId: challenge.id });
+    }
+
     if (mailLimited('mfa:' + email)) {
       return res.status(429).json({ ok: false, error: 'Too many codes sent. Try again in an hour.' });
     }
@@ -246,13 +266,15 @@ async function createApp(store, options) {
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     const challenge = /^[a-f0-9]{32}$/.test(id) ? await store.findChallenge(id) : null;
     const generic = { ok: false, error: 'That code is incorrect or expired.' };
-    if (!challenge || challenge.purpose !== 'login') return res.status(401).json(generic);
+    if (!challenge || (challenge.purpose !== 'login' && challenge.purpose !== 'app')) return res.status(401).json(generic);
     if (new Date(challenge.expiresAt).getTime() <= Date.now() || challenge.attempts >= MAX_CODE_ATTEMPTS) {
       await store.deleteChallenge(challenge.id);
       return res.status(401).json(generic);
     }
     challenge.attempts += 1;
-    const matches = /^[0-9]{6}$/.test(code) && security.hashesEqual(challenge.codeHash, security.hashCode(challenge.id, code));
+    const matches = challenge.purpose === 'app'
+      ? await twoFactor.checkAppCode(store, challenge.userId, code)
+      : /^[0-9]{6}$/.test(code) && security.hashesEqual(challenge.codeHash, security.hashCode(challenge.id, code));
     if (!matches) {
       await store.saveChallenge(challenge);
       await record('mfa_failed', { userId: challenge.userId, email: challenge.email, ip: req.ip });
@@ -377,7 +399,11 @@ async function createApp(store, options) {
     });
   }));
 
+  mountExport(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
   mountLedger(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
+  mountDebts(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
+  mountAdvice(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
+  twoFactor.mountTwoFactor(app, { store: store, requireAuth: requireAuth, wrap: wrap, record: record });
 
   app.post('/api/logout', requireAuth, wrap(async function (req, res) {
     await store.deleteSession(req.tokenHash);

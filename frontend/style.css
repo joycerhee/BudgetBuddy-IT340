@@ -542,3 +542,141 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .sidebar .logout { margin-top: 0; margin-left: auto; }
   .content { padding: 20px 16px 32px; }
 }
+/* ---------- Debts ---------- */
+.mini-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.mini {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.mini .label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.mini strong { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: var(--navy); }
+.panel h2 .muted, .muted { font-size: 13px; font-weight: 500; color: var(--muted); }
+
+/* Buttons set their own display, which beat the hidden attribute, so
+   "Cancel edit" stayed on screen after saving. */
+[hidden] { display: none !important; }
+
+/* ---------- Tips ---------- */
+.level {
+  margin-bottom: 20px;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.level h2 { margin: 0 0 4px; font-size: 19px; color: var(--navy); }
+.level p { margin: 0; color: var(--muted); }
+.level a { display: inline-block; margin-top: 8px; font-weight: 700; }
+.level.high { background: #fff1f1; border-color: #f6c7c7; }
+.level.high h2 { color: #9b1c1c; }
+.level.moderate { background: #fff8e6; border-color: #f5dfa6; }
+.level.moderate h2 { color: #8a5a00; }
+.level.low, .level.none { background: #ecfdf5; border-color: #bfead6; }
+.level.low h2, .level.none h2 { color: #065f46; }
+.tip-list { margin: 0; padding: 0 0 0 22px; display: grid; gap: 14px; }
+.tip-list li { padding-left: 4px; }
+.tip-list h3 { margin: 0 0 4px; font-size: 15.5px; color: var(--navy); }
+.tip-list p { margin: 0 0 6px; font-size: 14px; color: #33405a; }
+.tip-list a { font-size: 13.5px; font-weight: 700; }
+.tip-list .save {
+  display: inline-block;
+  margin: 0 10px 6px 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e7f8ef;
+  color: #065f46;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.how { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; color: #33405a; }
+
+/* ---------- Resources ---------- */
+.resource-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+.resource {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fbfcfe;
+  transition: transform .2s var(--ease), box-shadow .2s var(--ease);
+}
+.resource:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.resource h3 { margin: 8px 0 6px; font-size: 15.5px; color: var(--navy); }
+.resource p { margin: 0 0 8px; font-size: 14px; color: #33405a; }
+.resource a { font-size: 13.5px; font-weight: 700; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #edf1f7;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.tag.saving { background: #e7f8ef; color: #065f46; }
+.tag.loan { background: var(--blue-soft); color: var(--blue-dark); }
+
+/* ---------- Authenticator app (Settings) ---------- */
+.note-text { margin: 0 0 14px; font-size: 14.5px; color: #33405a; max-width: 720px; }
+.secret {
+  display: inline-block;
+  margin: 4px 0 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px dashed #cdd5e2;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 17px;
+  letter-spacing: .08em;
+  word-break: break-all;
+}
+.flash { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.flash.error { background: #fdecec; color: #9b1c1c; }
+.flash.ok { background: #e7f8ef; color: #065f46; }
+
+/* ---------- CSV download link (Transactions) ---------- */
+a.btn { text-decoration: none; white-space: nowrap; }
+#export-link { height: 42px; }
+
+/* ---------- Phones ----------
+   With 9 pages the stacked menu filled a third of the screen, and rows
+   with Edit and Delete buttons were wider than the phone, so the browser
+   zoomed out. The menu becomes one row you swipe sideways, and list rows
+   put their buttons on a second line. */
+@media (max-width: 860px) {
+  .sidebar { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px 10px; }
+  .sidebar .brand { padding: 0; }
+  .sidebar nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sidebar nav::-webkit-scrollbar { display: none; }
+  .sidebar nav a { flex: 0 0 auto; padding: 8px 12px; font-size: 14px; }
+  .sidebar .logout { position: absolute; top: 14px; right: 16px; margin: 0; padding: 6px 10px !important; }
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: relative; min-width: 0; }
+  .topbar h1 { font-size: 24px !important; }
+  .tx li { flex-wrap: wrap; }
+  .tx li > span:first-child { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+  .tx .actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  .mini-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mini { padding: 12px 14px; }
+  .mini strong { font-size: 18px; }
+  .filters .field { flex: 1 1 100%; }
+}
