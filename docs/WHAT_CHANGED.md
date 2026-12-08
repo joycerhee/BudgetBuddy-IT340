@@ -1,6 +1,6 @@
 # What changed in BudgetBuddy
 
-This note is for review. It describes the original course repository, what was added for a working site, and how each new piece behaves. Nothing here has been pushed to `joycerhee/BudgetBuddy-IT340`.
+This note is for review. It describes the original course repository, what was added for a working site, and how each new piece behaves. All of it is merged into `main` (pull request #2) and deployed on the class VMs (see `docs/DEPLOYMENT.md`).
 
 The starting point was the public repo at https://github.com/joycerhee/BudgetBuddy-IT340 (commit history through 24 Nov 2026). That repo already had Milestone 1 pages and a Milestone 2 API.
 
@@ -33,8 +33,21 @@ That behavior is still the base. The single `server.js` file was split so the ne
 | `frontend/goals.html` | Savings goals |
 | `frontend/reports.html` | Six-month income and expenses |
 | `frontend/settings.html` | Name change and the activity log |
-| `docs/network.md` | UFW expectations for the class VMs |
-| `docs/AI_USAGE.md` | What an AI assistant generated |
+| `backend/debts.js` | Debts: add, edit, delete, list |
+| `backend/tips.js` | The debt-level algorithm and the tips it picks |
+| `backend/advice.js` | `/api/tips` and `/api/resources/search` |
+| `backend/resources-data.js` | Curated cost-saving measures and loan options |
+| `backend/totp.js` | Authenticator-app codes (RFC 6238, Node `crypto` only) |
+| `backend/twofactor.js` | Turning the authenticator app on and off, checking its codes |
+| `backend/export.js` | CSV download of transactions |
+| `backend/test/features.test.js` | Debts, tips, resources, authenticator app, CSV export |
+| `frontend/debts.html` | Debts page |
+| `frontend/tips.html` | Tips page |
+| `frontend/resources.html` | Resource search page |
+| `docs/network.md` | The three VMs, the private network, UFW rules and MongoDB settings |
+| `docs/DEPLOYMENT.md` | How the code gets onto the VMs, and the Milestone 3 deployment record |
+| `docs/AI_USAGE.md` | What each AI assistant generated |
+| `deploy/get.js` | Copies the backend files onto the BackEnd VM, which has no internet |
 | `package.json` | Starts the API from the repo root |
 
 ## Files changed
@@ -56,7 +69,14 @@ That behavior is still the base. The single `server.js` file was split so the ne
 5. "Resend code" calls `POST /api/mfa/resend`. It replaces the hash. The old code stops working.
 6. Remember me keeps the cookie for 14 days. Otherwise it lasts 1 hour. Logout deletes that session.
 
-If `RESEND_API_KEY` is empty, `backend/mail.js` reports that mail was skipped. Login still creates a session and the dashboard shows a notice that the email step was skipped. On the class VM, set the key and the code becomes required. The preview on this machine does not receive the key, so the skip path is what you see here.
+If `RESEND_API_KEY` is empty, `backend/mail.js` reports that mail was skipped. Login still creates a session and the dashboard shows a notice that the email step was skipped.
+
+On the class network the key stays empty on purpose. The BackEnd VM has no internet, so it cannot reach Resend, and with a key set every login would fail while trying to send the email. Multi-factor authentication on the class VMs is the authenticator app instead:
+
+1. In Settings, "Authenticator app" makes a secret (`POST /api/mfa/app/setup`). It stays pending until a code from the app proves the app has it (`POST /api/mfa/app/enable`).
+2. After that, a correct password answers `{ mfaRequired: true, method: 'app' }` and no session is created yet.
+3. The login page asks for the 6-digit code. `POST /api/mfa/verify` checks it against the current 30-second window and one window either side. The window that matched is saved as `lastStep`, so the same code cannot be used twice.
+4. Turning it off (`POST /api/mfa/app/disable`) needs the password and a current code. The secret is never logged or sent back after setup.
 
 Password reset uses the same code machinery with purpose `reset`:
 
@@ -100,6 +120,33 @@ The summary adds income and expenses for the requested month, compares them with
 
 The dashboard, transactions, budgets, goals, reports, and settings pages call these routes through `frontend/app.js`. Text from the server is placed with `textContent`, not `innerHTML`. If `/api/me` is not logged in, those pages send the browser back to `login.html`.
 
+## Milestone 3 deliverables
+
+The three deliverables signed off for Milestone 3, and where each one is.
+
+### 1. Finance dashboard for income, expenses, reports and debt
+
+- Dashboard: `GET /api/summary` for this month's income, expenses, balance, spending split and recent transactions.
+- Reports: `GET /api/reports` for six months of income and expenses.
+- Debts page: `GET/POST/PATCH/DELETE /api/debts`. Each debt has a name, a type (credit card, student loan, car loan, personal loan, medical, other), a balance, an APR and a minimum payment. Money is stored in cents and the APR in hundredths of a percent, so nothing is a floating-point number. An account can hold 50 debts.
+
+### 2. Search for and display cost-saving measures and loans through an API request
+
+- Resources page: `GET /api/resources/search?q=&kind=saving|loan`.
+- Searches the curated list in `backend/resources-data.js`: ways to save (subscriptions, food, insurance, phone plan, energy, transit, assistance programs) and loan and debt options (avalanche and snowball, consolidation, balance transfer, credit union loans, payday-loan alternatives, federal student loan repayment and consolidation, refinancing, credit counseling, hardship programs).
+- Every word typed must appear in the title, summary, category or keywords. Results link to official sites such as StudentAid.gov, the CFPB and MyCreditUnion.gov.
+- The BackEnd has no internet, so the list lives on the server instead of coming from an outside API.
+
+### 3. Curated tips for cutting costs when someone is in a lot of debt
+
+- Tips page: `GET /api/tips`, using the algorithm in `backend/tips.js`.
+- It averages income and spending over the last 3 months that have transactions and compares them with the debts entered:
+  - **High**: minimum payments are 36% or more of income, total debt is half a year of income or more, or spending is more than income
+  - **Moderate**: minimum payments are 20% or more of income, or total debt is a quarter of a year of income or more
+  - **Low**: below those levels
+- When the level is high or moderate, it picks up to six tips from the person's own data: pay the highest-APR debt first (avalanche), lower credit card interest, student loan repayment options, cut the biggest flexible spending category (Food, Entertainment, Shopping or Transport) by 20% with the dollar amount, see a nonprofit credit counselor, call lenders about hardship programs.
+- Each tip links to the matching search on the Resources page.
+
 ## How storage works
 
 `backend/store.js` is the only place that talks to the database.
@@ -121,12 +168,15 @@ Events you should be able to point at in a demo: `password_hashed`, `code_hashed
 | Course item | Where it is |
 | --- | --- |
 | Username and password | Register and login |
-| Email code (the chosen second step) | Resend, `/api/mfa/verify` |
+| MFA | Authenticator app, `backend/twofactor.js` and `/api/mfa/verify`. Email codes through Resend are built but off on the class network (no internet on the BackEnd). |
 | Password hashing | scrypt in `backend/security.js`, and the activity line that says so |
-| API search | `GET /api/transactions` |
-| Logging | stdout plus the Settings activity list |
+| API search | `GET /api/transactions` and `GET /api/resources/search` |
+| System logs | stdout to the journal (`journalctl -u bb-backend`), Nginx, MongoDB and UFW logs |
+| Custom logs | The `logs` collection, shown on Settings as "Your activity log" |
+| No passwords in logs | Logs say a password or code was hashed and with what, never the value |
 | No SQL injection | String checks, no request body spread into a query |
-| Firewall notes | `docs/network.md`. The rules are documented for the VMs. This repo does not configure UFW itself. |
+| Three VMs on a VLAN | `docs/network.md`: FrontEnd, BackEnd and Database, with the BackEnd and Database on the private `vmbr1` network |
+| Firewall | UFW on all three VMs, rules in `docs/network.md` |
 
 ## What was left alone
 
