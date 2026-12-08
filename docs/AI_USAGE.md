@@ -50,3 +50,15 @@ AI usage:
 ### Documentation
 
 AI drafted the corrected `docs/network.md`, `docs/DEPLOYMENT.md`, and the Milestone 3 sections of `docs/WHAT_CHANGED.md` and the README. Francesco checked them against the VMs before committing.
+
+Evan Jesus:
+
+AI usage:
+
+| What | Where | How it was used |
+| :---- | :---- | :---- |
+| Backend API endpoints and routing | `backend/app.js` (and relevant route files) | Generated and debugged with AI assistance to structure the modular backend APIs. |
+
+### Work done with help from AI
+
+- Structuring, implementing, and testing backend API endpoints and request/response handling
