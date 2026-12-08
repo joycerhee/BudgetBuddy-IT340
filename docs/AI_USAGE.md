@@ -58,6 +58,8 @@ AI usage:
 | What | Where | How it was used |
 | :---- | :---- | :---- |
 | Backend API endpoints and routing | `backend/app.js` (and relevant route files) | Generated and debugged with AI assistance to structure the modular backend APIs. |
+| Cursor was utilized to make some commits |
+
 
 ### Work done with help from AI
 
